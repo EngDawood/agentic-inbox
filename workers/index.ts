@@ -28,6 +28,7 @@ import { isBlocked } from "./lib/blocklist";
 import { Folders } from "../shared/folders";
 import type { Env } from "./types";
 import { requireMailbox, type MailboxContext } from "./lib/mailbox";
+import { isLoginCodeEmail } from "./lib/login-codes";
 
 type AppContext = Context<MailboxContext>;
 
@@ -456,11 +457,14 @@ async function receiveEmail(event: { raw: ReadableStream; rawSize: number }, env
 	// or send a second Telegram notification for it.
 	if (!inserted || blocked) return;
 
-	const agentStub = env.EMAIL_AGENT.get(env.EMAIL_AGENT.idFromName(mailboxId!));
-	ctx.waitUntil(agentStub.fetch(new Request("https://agents/onNewEmail", {
-		method: "POST", headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ mailboxId, emailId: messageId, sender: (parsedEmail.from?.address || "").toLowerCase(), subject: parsedEmail.subject || "", threadId }),
-	})).catch((e) => console.error("Auto-draft trigger failed:", (e as Error).message)));
+	// Login codes never reach the AI model behind auto-drafting.
+	if (!isLoginCodeEmail(parsedEmail.subject || "")) {
+		const agentStub = env.EMAIL_AGENT.get(env.EMAIL_AGENT.idFromName(mailboxId!));
+		ctx.waitUntil(agentStub.fetch(new Request("https://agents/onNewEmail", {
+			method: "POST", headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ mailboxId, emailId: messageId, sender: (parsedEmail.from?.address || "").toLowerCase(), subject: parsedEmail.subject || "", threadId }),
+		})).catch((e) => console.error("Auto-draft trigger failed:", (e as Error).message)));
+	}
 
 	// Second consumer of the same event. Runs alongside the agent rather than
 	// after it, so a slow or failing Telegram call never delays auto-drafting.
