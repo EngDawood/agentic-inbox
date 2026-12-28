@@ -21,7 +21,7 @@ export default function SettingsRoute() {
 
 	const [displayName, setDisplayName] = useState("");
 	const [agentPrompt, setAgentPrompt] = useState("");
-	const [autoDraft, setAutoDraft] = useState(true);
+	const [autoDraft, setAutoDraft] = useState(false);
 	const [agentModel, setAgentModel] = useState(DEFAULT_AGENT_MODEL);
 	const [isSaving, setIsSaving] = useState(false);
 
@@ -29,7 +29,7 @@ export default function SettingsRoute() {
 		if (mailbox) {
 			setDisplayName(mailbox.settings?.fromName || mailbox.name || "");
 			setAgentPrompt(mailbox.settings?.agentSystemPrompt || "");
-			setAutoDraft(mailbox.settings?.autoDraft !== false);
+			setAutoDraft(mailbox.settings?.autoDraft === true);
 			setAgentModel(resolveAgentModel(mailbox.settings?.agentModel));
 		}
 	}, [mailbox]);

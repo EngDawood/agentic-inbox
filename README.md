@@ -193,7 +193,7 @@ Cloudflare Access JWT validation is skipped in local development — no `POLICY_
 - **Per-mailbox isolation** — Each mailbox runs in its own Durable Object with SQLite storage and R2 for attachments
 - **Catchall mailbox** — One inbox catches all inbound email for your domain; reply-from address is automatically set to match the original recipient
 - **Built-in AI agent** — Side panel with email tools for reading, searching, drafting, and sending
-- **Auto-draft on new email** — Agent automatically reads inbound emails and generates draft replies, always requiring explicit confirmation before sending
+- **Auto-draft on new email** — Off by default. When enabled in a mailbox's settings, the agent reads inbound emails and generates draft replies, always requiring explicit confirmation before sending
 - **Configurable** — Custom system prompts per mailbox, persistent chat history, streaming markdown responses
 - **Telegram bot** — Optional push notifications for new mail with inline triage buttons, and reply-by-Telegram that sends a properly threaded email
 

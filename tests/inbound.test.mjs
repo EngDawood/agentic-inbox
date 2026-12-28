@@ -34,9 +34,11 @@ export class TestMailbox extends MailboxDO {
   rows() { return [...this.ctx.storage.sql.exec("SELECT * FROM emails ORDER BY date")]; }
 }
 export class TestAgent extends EmailAgent {
+  // The stub model flags every email, so an enabled agent runs up to the scanner and stops.
+  constructor(ctx, env) { super(ctx, { ...env, AI: { run: async () => ({ response: "YES" }) } }); }
   async handleNewEmail(data) {
     const result = await super.handleNewEmail(data);
-    await this.env.BUCKET.put("agent-ran/" + this.name, JSON.stringify(result));
+    await this.env.BUCKET.put("agent-ran/" + this.name, JSON.stringify(result ?? { status: "ran" }));
     return result;
   }
 }
@@ -47,7 +49,7 @@ export default {
     const stub = box && env.MAILBOX.get(env.MAILBOX.idFromName(box));
     switch (url.pathname) {
       case "/mailbox":
-        await env.BUCKET.put("mailboxes/" + box + ".json", JSON.stringify({ autoDraft: false }));
+        await env.BUCKET.put("mailboxes/" + box + ".json", await request.text() || "{}");
         return Response.json(null);
       case "/receive": {
         const raw = await request.arrayBuffer();
@@ -88,7 +90,7 @@ async function call(path, params = {}, body = "") {
 	assert.equal(response.status, 200, text);
 	return JSON.parse(text);
 }
-const mailbox = (box) => call("/mailbox", { box });
+const mailbox = (box, settings = {}) => call("/mailbox", { box }, JSON.stringify(settings));
 const rows = (box) => call("/rows", { box });
 const receive = (raw, to) => call("/receive", to ? { to } : {}, raw);
 const search = (box, options) => call("/search", { box }, JSON.stringify(options));
@@ -155,6 +157,17 @@ test("the first email to a mailbox reaches its agent", async () => {
 	await mailbox(box);
 	await receive(mail({ id: "first@x", to: box }), box);
 	assert.deepEqual(await call("/agent-ran", { box }), { status: "skipped", reason: "auto_draft_disabled" });
+});
+
+test("auto-draft only runs when the mailbox enables it", async () => {
+	const receiveWith = async (box, settings) => {
+		await mailbox(box, settings);
+		await receive(mail({ id: `draft-${box}`, to: box }), box);
+		return (await call("/agent-ran", { box })).status;
+	};
+	assert.equal(await receiveWith("unset@example.com", {}), "skipped");
+	assert.equal(await receiveWith("off@example.com", { autoDraft: false }), "skipped");
+	assert.equal(await receiveWith("on@example.com", { autoDraft: true }), "ran");
 });
 
 test("replies join the stored thread", async () => {

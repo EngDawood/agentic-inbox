@@ -351,16 +351,15 @@ export class EmailAgent extends AIChatAgent<any> {
 		const env = this.env as Env;
 
 		// Fetch mailbox settings
-		let autoDraft = true;
+		// Opt-in: drafting only runs when the mailbox has explicitly enabled it.
+		let autoDraft = false;
 		let agentModel = DEFAULT_AGENT_MODEL;
 		try {
 			const key = `mailboxes/${emailData.mailboxId}.json`;
 			const obj = await env.BUCKET.get(key);
 			if (obj) {
 				const settings = await obj.json<Record<string, unknown>>();
-				if (settings.autoDraft === false) {
-					autoDraft = false;
-				}
+				autoDraft = settings.autoDraft === true;
 				agentModel = resolveAgentModel(settings.agentModel);
 			}
 		} catch {
