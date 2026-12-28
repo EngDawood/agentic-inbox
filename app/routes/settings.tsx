@@ -7,6 +7,7 @@ import { RobotIcon, ArrowCounterClockwiseIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { useMailbox, useUpdateMailbox } from "~/queries/mailboxes";
+import { AGENT_MODELS, DEFAULT_AGENT_MODEL, resolveAgentModel } from "shared/models";
 
 // Placeholder shown in the textarea when no custom prompt is set.
 // The authoritative default prompt lives in workers/agent/index.ts (DEFAULT_SYSTEM_PROMPT).
@@ -20,16 +21,16 @@ export default function SettingsRoute() {
 
 	const [displayName, setDisplayName] = useState("");
 	const [agentPrompt, setAgentPrompt] = useState("");
-	const [autoDraft, setAutoDraft] = useState(true);
-	const [agentModel, setAgentModel] = useState("@cf/qwen/qwen1.5-14b-chat");
+	const [autoDraft, setAutoDraft] = useState(false);
+	const [agentModel, setAgentModel] = useState(DEFAULT_AGENT_MODEL);
 	const [isSaving, setIsSaving] = useState(false);
 
 	useEffect(() => {
 		if (mailbox) {
 			setDisplayName(mailbox.settings?.fromName || mailbox.name || "");
 			setAgentPrompt(mailbox.settings?.agentSystemPrompt || "");
-			setAutoDraft(mailbox.settings?.autoDraft !== false);
-			setAgentModel(mailbox.settings?.agentModel || "@cf/qwen/qwen1.5-14b-chat");
+			setAutoDraft(mailbox.settings?.autoDraft === true);
+			setAgentModel(resolveAgentModel(mailbox.settings?.agentModel));
 		}
 	}, [mailbox]);
 
@@ -114,9 +115,9 @@ export default function SettingsRoute() {
 							onChange={(e) => setAgentModel(e.target.value)}
 							className="w-full rounded-lg border border-kumo-line bg-kumo-recessed px-3 py-2 text-xs text-kumo-default focus:outline-none focus:ring-1 focus:ring-kumo-ring cursor-pointer leading-tight"
 						>
-							<option value="@cf/meta/llama-3-8b-instruct">Meta Llama 3 8B(Default)</option>
-							<option value="@cf/qwen/qwen1.5-14b-chat">Qwen 1.5 14B</option>
-							<option value="@cf/google/gemma-7b-it">Google Gemma 7B</option>
+							{AGENT_MODELS.map((model) => (
+								<option key={model.id} value={model.id}>{model.label}</option>
+							))}
 						</select>
 					</div>
 				</div>

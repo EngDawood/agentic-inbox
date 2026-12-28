@@ -85,7 +85,9 @@ app.use("*", async (c, next) => {
 			issuer,
 			audience: POLICY_AUD,
 		});
-	} catch {
+	} catch (e) {
+		// A malformed TEAM_DOMAIN also lands here, so log the real reason. Never log the token.
+		console.error("Access JWT rejected:", (e as Error).message);
 		return c.text("Invalid or expired Access token", 403);
 	}
 
@@ -125,7 +127,7 @@ app.all("*", (c) => {
 export default {
 	fetch: app.fetch,
 	async email(
-		event: { raw: ReadableStream; rawSize: number },
+		event: { raw: ReadableStream; rawSize: number; to?: string },
 		env: Env,
 		ctx: ExecutionContext,
 	) {
