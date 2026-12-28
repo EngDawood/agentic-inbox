@@ -10,6 +10,7 @@
 import { sendEmail } from "../email-sender";
 import {
 	getMailboxStub,
+	catchallCandidates,
 	listMailboxes,
 	validateSender,
 	SenderValidationError,
@@ -192,8 +193,9 @@ async function resolveMailboxFor(env: Env, from: string): Promise<string | null>
 	const domain = from.split("@")[1];
 	const mailboxes = (await listMailboxes(env.BUCKET)).map((m) => m.email.toLowerCase());
 	if (mailboxes.includes(from)) return from;
-	const catchall = env.CATCHALL_MAILBOX?.toLowerCase();
-	if (catchall && catchall.split("@")[1] === domain && mailboxes.includes(catchall)) return catchall;
+	const catchall = catchallCandidates(env.CATCHALL_MAILBOX, from)
+		.find((m) => m.split("@")[1] === domain && mailboxes.includes(m));
+	if (catchall) return catchall;
 	return mailboxes.find((m) => m.split("@")[1] === domain) ?? null;
 }
 

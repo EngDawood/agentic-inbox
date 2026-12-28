@@ -44,6 +44,17 @@ export async function listMailboxes(
 	});
 }
 
+/**
+ * Catch-all mailboxes to try for an address, best first: the one on the same
+ * domain, then the first listed. CATCHALL_MAILBOX is a comma-separated list
+ * with at most one address per domain.
+ */
+export function catchallCandidates(setting: string | undefined, address: string): string[] {
+	const all = (setting ?? "").split(",").map((a) => a.trim().toLowerCase()).filter(Boolean);
+	const sameDomain = all.filter((a) => a.split("@")[1] === address.toLowerCase().split("@")[1]);
+	return [...new Set([...sameDomain, ...all.slice(0, 1)])];
+}
+
 // ── Sender Validation ──────────────────────────────────────────────
 
 /**
