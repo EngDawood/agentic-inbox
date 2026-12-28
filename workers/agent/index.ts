@@ -11,6 +11,7 @@ import {
 } from "ai";
 import { createWorkersAI } from "workers-ai-provider";
 import { z } from "zod";
+import { DEFAULT_AGENT_MODEL, resolveAgentModel } from "../../shared/models";
 import type { EmailFull, EmailMetadata } from "../lib/schemas";
 import { verifyDraft, isPromptInjection } from "../lib/ai";
 import {
@@ -280,15 +281,13 @@ export class EmailAgent extends AIChatAgent<any> {
 		const tools = createEmailTools(env, mailboxId);
 		const systemPrompt = await getSystemPrompt(env, mailboxId);
 
-		let agentModel = "@cf/qwen/qwen1.5-14b-chat";
+		let agentModel = DEFAULT_AGENT_MODEL;
 		try {
 			const key = `mailboxes/${mailboxId}.json`;
 			const obj = await env.BUCKET.get(key);
 			if (obj) {
 				const settings = await obj.json<Record<string, unknown>>();
-				if (typeof settings.agentModel === "string" && settings.agentModel.trim()) {
-					agentModel = settings.agentModel.trim();
-				}
+				agentModel = resolveAgentModel(settings.agentModel);
 			}
 		} catch {
 			// Ignore
@@ -353,7 +352,7 @@ export class EmailAgent extends AIChatAgent<any> {
 
 		// Fetch mailbox settings
 		let autoDraft = true;
-		let agentModel = "@cf/qwen/qwen1.5-14b-chat";
+		let agentModel = DEFAULT_AGENT_MODEL;
 		try {
 			const key = `mailboxes/${emailData.mailboxId}.json`;
 			const obj = await env.BUCKET.get(key);
@@ -362,9 +361,7 @@ export class EmailAgent extends AIChatAgent<any> {
 				if (settings.autoDraft === false) {
 					autoDraft = false;
 				}
-				if (typeof settings.agentModel === "string" && settings.agentModel.trim()) {
-					agentModel = settings.agentModel.trim();
-				}
+				agentModel = resolveAgentModel(settings.agentModel);
 			}
 		} catch {
 			// Ignore settings read errors

@@ -18,6 +18,7 @@
 		"deploy": "pnpm run build && wrangler deploy",
 		"dev": "react-router dev",
 		"preview": "pnpm run build && vite preview",
+		"test": "node --test tests/*.test.mjs",
 		"typecheck": "pnpm run cf-typegen && react-router typegen && tsc -b"
 	},
 	"dependencies": {

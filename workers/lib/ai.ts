@@ -29,7 +29,7 @@ export async function isPromptInjection(ai: Ai, bodyHtml: string | null | undefi
 
 	try {
 		const response = (await ai.run(
-			"@cf/meta/llama-3.1-8b-instruct-fast",
+			"@cf/meta/llama-4-scout-17b-16e-instruct",
 			{
 				messages: [
 					{ role: "system", content: INJECTION_PROMPT },
@@ -38,9 +38,13 @@ export async function isPromptInjection(ai: Ai, bodyHtml: string | null | undefi
 				max_tokens: 10,
 				temperature: 0,
 			},
-		)) as { response?: string };
+		)) as { response?: string | null; choices?: { message?: { content?: string | null } }[] };
 
-		const result = (response?.response || "NO").trim().toUpperCase();
+		// Models answer in the native shape, the OpenAI shape, or both. An empty
+		// answer is a failed scan, not a "NO": throw so the catch fails closed.
+		const answer = response?.response || response?.choices?.[0]?.message?.content;
+		if (!answer) throw new Error("scanner returned no answer");
+		const result = answer.trim().toUpperCase();
 		
 		if (result.includes("YES")) {
 			console.warn("Prompt injection detected in incoming email, blocking auto-draft");

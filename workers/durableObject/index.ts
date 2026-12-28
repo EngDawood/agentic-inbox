@@ -704,20 +704,21 @@ export class MailboxDO extends DurableObject<Env> {
 			return `?${paramIdx}`;
 		};
 
-		if (query) {
-			const p1 = addParam(`%${query}%`);
-			const p2 = addParam(`%${query}%`);
-			const p3 = addParam(`%${query}%`);
-			const p4 = addParam(`%${query}%`);
-			conditions.push(`(${prefix}subject LIKE ${p1} OR ${prefix}body LIKE ${p2} OR ${prefix}sender LIKE ${p3} OR ${prefix}recipient LIKE ${p4} OR ${prefix}cc LIKE ${p4} OR ${prefix}bcc LIKE ${p4})`);
-		}
+		// instr() rather than LIKE: Durable Objects cap LIKE patterns at 50 bytes,
+		// which is only about 24 Arabic letters. lower() folds ASCII case, as LIKE does.
+		const addContains = (columns: string[], value: string) => {
+			const p = addParam(value);
+			conditions.push(`(${columns.map((col) => `instr(lower(${prefix}${col}), lower(${p})) > 0`).join(" OR ")})`);
+		};
+
+		if (query) addContains(["subject", "body", "sender", "recipient", "cc", "bcc"], query);
 		if (folder) {
 			const p = addParam(folder);
 			conditions.push(`${prefix}folder_id = (SELECT id FROM folders WHERE name = ${p} OR id = ${p} LIMIT 1)`);
 		}
-		if (from) { const p = addParam(`%${from}%`); conditions.push(`${prefix}sender LIKE ${p}`); }
-		if (to) { const p = addParam(`%${to}%`); conditions.push(`(${prefix}recipient LIKE ${p} OR ${prefix}cc LIKE ${p} OR ${prefix}bcc LIKE ${p})`); }
-		if (subject) { const p = addParam(`%${subject}%`); conditions.push(`${prefix}subject LIKE ${p}`); }
+		if (from) addContains(["sender"], from);
+		if (to) addContains(["recipient", "cc", "bcc"], to);
+		if (subject) addContains(["subject"], subject);
 		if (date_start) { const p = addParam(date_start); conditions.push(`${prefix}date >= ${p}`); }
 		if (date_end) { const p = addParam(date_end); conditions.push(`${prefix}date <= ${p}`); }
 		if (is_read !== undefined) { const p = addParam(is_read ? 1 : 0); conditions.push(`${prefix}read = ${p}`); }
@@ -772,6 +773,26 @@ export class MailboxDO extends DurableObject<Env> {
 
 	// ── Threading helpers (raw SQL) ────────────────────────────────
 
+	/**
+	 * Find the local thread that already holds one of these RFC Message-IDs
+	 * (a reply's References / In-Reply-To).
+	 */
+	async findThreadByMessageIds(messageIds: string[]): Promise<string | null> {
+		let ids = [...new Set(messageIds.filter(Boolean))];
+		// Bound the SQL variables, keeping the thread root and the most recent parents.
+		if (ids.length > 50) ids = [ids[0], ...ids.slice(-49)];
+		if (ids.length === 0) return null;
+
+		const placeholders = ids.map((_, i) => `?${i + 1}`).join(", ");
+		const rows = [...this.ctx.storage.sql.exec(
+			`SELECT thread_id FROM emails
+			 WHERE message_id IN (${placeholders}) AND thread_id IS NOT NULL
+			 ORDER BY date ASC LIMIT 1`,
+			...ids,
+		)] as { thread_id: string }[];
+		return rows[0]?.thread_id ?? null;
+	}
+
 	async findThreadBySubject(subject: string, senderAddress?: string): Promise<string | null> {
 		const normalized = subject
 			.replace(/^(?:(?:re|fwd?|fw|aw|wg|r[eé]f|sv)\s*:\s*)+/i, "")
@@ -824,11 +845,16 @@ export class MailboxDO extends DurableObject<Env> {
 	 * Returns null if under limit, or an error message string if exceeded.
 	 */
 	async checkSendRateLimit(): Promise<string | null> {
+		// Dates are stored as ISO strings and compared as text, so the cutoffs must
+		// be ISO too: datetime('now') uses a space where ISO has "T", which made
+		// every email from the cutoff's calendar day count.
+		const since = (hours: number) => new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
 		const hourRow = [...this.ctx.storage.sql.exec(
 			`SELECT COUNT(*) as cnt FROM emails
 			 WHERE folder_id = ?1
-			   AND date >= datetime('now', '-1 hour')`,
+			   AND date >= ?2`,
 			Folders.SENT,
+			since(1),
 		)][0] as { cnt: number } | undefined;
 
 		if ((hourRow?.cnt ?? 0) >= 20) {
@@ -838,8 +864,9 @@ export class MailboxDO extends DurableObject<Env> {
 		const dayRow = [...this.ctx.storage.sql.exec(
 			`SELECT COUNT(*) as cnt FROM emails
 			 WHERE folder_id = ?1
-			   AND date >= datetime('now', '-1 day')`,
+			   AND date >= ?2`,
 			Folders.SENT,
+			since(24),
 		)][0] as { cnt: number } | undefined;
 
 		if ((dayRow?.cnt ?? 0) >= 100) {
