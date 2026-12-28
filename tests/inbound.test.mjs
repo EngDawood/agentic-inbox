@@ -113,7 +113,7 @@ before(async () => {
 	runtime = new Miniflare({
 		modules: true, script: bundle.outputFiles[0].text,
 		compatibilityDate: "2025-11-28", compatibilityFlags: ["nodejs_compat"],
-		bindings: { CATCHALL_MAILBOX: CATCHALL, EMAIL_ADDRESSES: [], DOMAINS: "example.com" },
+		bindings: { CATCHALL_MAILBOX: `${CATCHALL}, inbox@second.example, inbox@missing.example`, EMAIL_ADDRESSES: [], DOMAINS: "example.com" },
 		durableObjects: {
 			MAILBOX: { className: "TestMailbox", useSQLite: true },
 			EMAIL_AGENT: { className: "TestAgent", useSQLite: true },
@@ -150,6 +150,15 @@ test("unknown addresses still reach the catch-all, once per message", async () =
 	await receive(raw, "noone@example.com");
 	await receive(mail({ id: "header-only@x", to: "nobody@example.com" })); // no envelope
 	assert.deepEqual((await rows(CATCHALL)).map((r) => r.message_id), ["catch@x", "header-only@x"]);
+});
+
+test("each domain uses its own catch-all, falling back to the first", async () => {
+	await mailbox("inbox@second.example");
+	await receive(mail({ id: "second@x", to: "any@second.example" }), "any@second.example");
+	await receive(mail({ id: "missing@x", to: "any@missing.example" }), "any@missing.example");
+	assert.deepEqual((await rows("inbox@second.example")).map((r) => r.message_id), ["second@x"]);
+	const first = (await rows(CATCHALL)).map((r) => r.message_id);
+	assert.ok(first.includes("missing@x") && !first.includes("second@x"));
 });
 
 test("the first email to a mailbox reaches its agent", async () => {

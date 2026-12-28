@@ -51,7 +51,7 @@ Edit `wrangler.jsonc` and set your values:
 }
 ```
 
-`CATCHALL_MAILBOX` is the mailbox that receives all inbound email for your domain. Create this mailbox in the app after deploying.
+`CATCHALL_MAILBOX` is the mailbox that receives all inbound email for your domain. Create this mailbox in the app after deploying. With several domains, list one address per domain, separated by commas; the first is the fallback.
 
 ### 3. Create R2 bucket
 

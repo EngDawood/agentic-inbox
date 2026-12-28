@@ -18,7 +18,7 @@
 		// The worker now fails closed outside local development if Access is not configured.
 		"DOMAINS": "engdawood.com,dwdlab.dev",
 		"EMAIL_ADDRESSES": [],
-		"CATCHALL_MAILBOX": "inbox@engdawood.com"
+		"CATCHALL_MAILBOX": "inbox@engdawood.com,inbox@dwdlab.dev"
 	},
 	"routes": [
 		{

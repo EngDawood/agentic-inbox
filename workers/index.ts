@@ -21,6 +21,7 @@ import {
 	generateMessageId,
 	buildThreadingHeaders,
 	listMailboxes,
+	catchallCandidates,
 } from "./lib/email-helpers";
 import { SendEmailRequestSchema } from "./lib/schemas";
 import { handleReplyEmail, handleForwardEmail } from "./routes/reply-forward";
@@ -410,8 +411,11 @@ async function receiveEmail(event: { raw: ReadableStream; rawSize: number; to?: 
 
 	const messageId = crypto.randomUUID();
 	if (!(await env.BUCKET.head(`mailboxes/${mailboxId}.json`))) {
-		const catchall = env.CATCHALL_MAILBOX?.toLowerCase();
-		if (catchall && await env.BUCKET.head(`mailboxes/${catchall}.json`)) {
+		let catchall: string | undefined;
+		for (const candidate of catchallCandidates(env.CATCHALL_MAILBOX, mailboxId)) {
+			if (await env.BUCKET.head(`mailboxes/${candidate}.json`)) { catchall = candidate; break; }
+		}
+		if (catchall) {
 			mailboxId = catchall;
 		} else {
 			console.log(`Ignoring email for ${mailboxId}: mailbox does not exist and no catchall configured`);
