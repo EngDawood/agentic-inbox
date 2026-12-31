@@ -1,0 +1,17 @@
+{
+	"name": "mailflare-telegram-bot",
+	"private": true,
+	"license": "Apache-2.0",
+	"type": "module",
+	"scripts": {
+		"deploy": "wrangler deploy",
+		"dev": "wrangler dev",
+		"test": "node --test tests/*.test.mjs",
+		"typecheck": "tsc --noEmit"
+	},
+	"devDependencies": {
+		"@cloudflare/workers-types": "^4.20251128.0",
+		"typescript": "^5.8.3",
+		"wrangler": "^4.50.0"
+	}
+}
