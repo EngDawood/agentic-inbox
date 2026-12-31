@@ -218,3 +218,25 @@ export function downloadFile(url: string, filename: string) {
 	link.click();
 	document.body.removeChild(link);
 }
+
+/**
+ * The address an email was actually delivered to, when `To:` doesn't list it
+ * (BCC, mailing lists, spam addressed to its own sender). Read from the first
+ * `Received` header, the one added by Cloudflare rather than by the sender.
+ */
+export function getHiddenDeliveryAddress(email: {
+	recipient: string;
+	raw_headers?: string | null;
+}): string | null {
+	if (!email.raw_headers) return null;
+	try {
+		const headers = JSON.parse(email.raw_headers) as { key: string; value: string }[];
+		const received = headers.find((h) => h.key === "received")?.value;
+		const address = received?.match(/\bfor <([^>]+)>/i)?.[1].toLowerCase();
+		if (!address) return null;
+		const listed = email.recipient.toLowerCase().split(",").map((r) => r.trim());
+		return listed.includes(address) ? null : address;
+	} catch {
+		return null;
+	}
+}

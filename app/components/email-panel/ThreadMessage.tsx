@@ -16,6 +16,7 @@ import EmailIframe from "~/components/EmailIframe";
 import {
 	formatDetailDate,
 	formatShortDate,
+	getHiddenDeliveryAddress,
 	rewriteInlineImages,
 	stripHtml,
 } from "~/lib/utils";
@@ -71,6 +72,7 @@ export default function ThreadMessage({
 	const isSelf = email.sender === mailboxEmail;
 	const containerClassName = `${!isLast ? "border-b border-kumo-line" : ""} ${isDraft ? "border-l-2 border-l-kumo-warning bg-kumo-warning/[0.02]" : ""}`;
 	const senderLabel = isDraft ? "Draft reply" : isSelf ? "You" : email.sender;
+	const deliveredTo = getHiddenDeliveryAddress(email);
 
 	if (!isExpanded) {
 		return (
@@ -123,6 +125,9 @@ export default function ThreadMessage({
 								{isDraft && <Badge variant="outline">Draft</Badge>}
 							</div>
 							<div className="text-xs text-kumo-subtle">To: {email.recipient}</div>
+							{deliveredTo && (
+								<div className="text-xs text-kumo-subtle">Delivered to: {deliveredTo}</div>
+							)}
 						</div>
 					</div>
 					<div className="flex items-center gap-1 shrink-0">
