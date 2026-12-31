@@ -4,7 +4,7 @@
 
 import EmailAttachmentList from "~/components/EmailAttachmentList";
 import EmailIframe from "~/components/EmailIframe";
-import { formatDetailDate, rewriteInlineImages } from "~/lib/utils";
+import { formatDetailDate, getHiddenDeliveryAddress, rewriteInlineImages } from "~/lib/utils";
 import type { Email } from "~/types";
 
 interface SingleMessageViewProps {
@@ -18,6 +18,8 @@ export default function SingleMessageView({
 	mailboxId,
 	onPreviewImage,
 }: SingleMessageViewProps) {
+	const deliveredTo = getHiddenDeliveryAddress(email);
+
 	return (
 		<div className="flex flex-col h-full">
 			<div className="px-4 py-4 border-b border-kumo-line md:px-6">
@@ -31,6 +33,9 @@ export default function SingleMessageView({
 								{email.sender}
 							</div>
 							<div className="text-xs text-kumo-subtle">To: {email.recipient}</div>
+							{deliveredTo && (
+								<div className="text-xs text-kumo-subtle">Delivered to: {deliveredTo}</div>
+							)}
 						</div>
 					</div>
 					<span className="text-xs text-kumo-subtle shrink-0">
